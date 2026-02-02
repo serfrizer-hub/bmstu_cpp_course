@@ -1,9 +1,7 @@
 #pragma once
 
-#include <algorithm>
-#include <cstring>
+#include <cctype>
 #include <exception>
-#include <initializer_list>
 #include <iostream>
 
 namespace bmstu
@@ -20,243 +18,247 @@ template <typename T>
 class simple_basic_string
 {
    public:
-	/// Конструктор по умолчанию
-	simple_basic_string() : ptr_(new T[1]{0}), size_(0) {}
+  /// Конструктор по умолчанию
+  simple_basic_string() : ptr_(new T[1]{0}), size_(0) {}
 
-	simple_basic_string(size_t size) : ptr_(new T[size + 1]), size_(size)
-	{
-		std::fill_n(ptr_, size, T(' '));
-		ptr_[size] = 0;
-	}
+  // создает строку заданной длины
+  simple_basic_string(size_t size) : ptr_(new T[size + 1]), size_(size)
+  {
+    for (size_t i = 0; i < size; ++i)
+    {
+      ptr_[i] = ' ';
+    }
 
-	simple_basic_string(std::initializer_list<T> il)
-		: ptr_(new T[il.size() + 1]), size_(il.size())
-	{
-		std::copy(il.begin(), il.end(), ptr_);
-		ptr_[size_] = 0;
-	}
+    ptr_[size] = 0;
+  }
 
-	/// Конструктор с параметром си-строки
-	simple_basic_string(const T* c_str) : size_(strlen_(c_str))
-	{
-		ptr_ = new T[size_ + 1];
-		std::copy(c_str, c_str + size_, ptr_);
-		ptr_[size_] = 0;
-	}
+  // создание строки через initializer list
+  simple_basic_string(std::initializer_list<T> il)
+    : ptr_(new T[il.size() + 1]), size_(il.size())
+  {
+    size_t i = 0;
 
-	/// Конструктор копирования
-	simple_basic_string(const simple_basic_string& other) : size_(other.size_)
-	{
-		ptr_ = new T[size_ + 1];
-		std::copy(other.ptr_, other.ptr_ + size_ + 1, ptr_);
-	}
+    for (const T& val : il)
+    {
+      ptr_[i] = val;
+      i++;
+    }
 
-	/// Перемещающий конструктор
-	simple_basic_string(simple_basic_string&& dying)
-		: ptr_(dying.ptr_), size_(dying.size_)
-	{
-		dying.ptr_ = nullptr;
-		dying.size_ = 0;
-	}
+    ptr_[size_] = 0;
+  }
 
-	/// Деструктор
-	~simple_basic_string() { clean_(); }
+  /// Конструктор с параметром си-с
+  simple_basic_string(const T* c_str)
+  {
+    if (c_str == nullptr)
+    {
+      size_ = 0;
+      ptr_ = new T[1]{0};
+    }
+    else
+    {
+      size_ = strlen_(c_str);
+      ptr_ = new T[size_ + 1];
 
-	/// Геттер на си-строку
-	const T* c_str() const { return ptr_; }
+      for (size_t i = 0; i < size_; ++i)
+      {
+        ptr_[i] = c_str[i];
+      }
 
-	size_t size() const { return size_; }
+      ptr_[size_] = 0;
+    }
+  }
 
-	/// Оператор перемещающего присваивания
-	simple_basic_string& operator=(simple_basic_string&& other)
-	{
-		if (this != &other)
-		{
-			clean_();
-			ptr_ = other.ptr_;
-			size_ = other.size_;
-			other.ptr_ = nullptr;
-			other.size_ = 0;
-		}
-		return *this;
-	}
+  /// Конструктор копирования
+  simple_basic_string(const simple_basic_string& other)
+    : ptr_(new T[other.size_ + 1]), size_(other.size_)
+  {
+    for (size_t i = 0; i < size_; i++)
+    {
+      ptr_[i] = other.ptr_[i];
+    }
 
-	/// Оператор копирующего присваивания си строки
-	simple_basic_string& operator=(const T* c_str)
-	{
-		if (ptr_ != c_str)
-		{
-			size_t new_size = strlen_(c_str);
-			T* new_ptr = new T[new_size + 1];
-			std::copy(c_str, c_str + new_size + 1, new_ptr);
-			clean_();
-			ptr_ = new_ptr;
-			size_ = new_size;
-		}
-		return *this;
-	}
+    ptr_[size_] = 0;
+  }
 
-	/// Оператор копирующего присваивания
-	simple_basic_string& operator=(const simple_basic_string& other)
-	{
-		if (this != &other)
-		{
-			T* new_ptr = new T[other.size_ + 1];
-			std::copy(other.ptr_, other.ptr_ + other.size_ + 1, new_ptr);
-			clean_();
-			ptr_ = new_ptr;
-			size_ = other.size_;
-		}
-		return *this;
-	}
+  /// Перемещающий конструктор
+  simple_basic_string(simple_basic_string&& dying)
+    : ptr_(dying.ptr_), size_(dying.size_)
+  {
+    dying.ptr_ = new T[1]{0};
+    dying.size_ = 0;
+  }
 
-	friend simple_basic_string<T> operator+(const simple_basic_string<T>& left,
-											const simple_basic_string<T>& right)
-	{
-		simple_basic_string<T> result(left.size_ + right.size_);
-		std::copy(left.ptr_, left.ptr_ + left.size_, result.ptr_);
-		std::copy(right.ptr_, right.ptr_ + right.size_,
-				  result.ptr_ + left.size_);
-		result.ptr_[result.size_] = 0;
-		return result;
-	}
+  /// Деструктор
+  ~simple_basic_string() { delete[] ptr_; }
 
-	template <typename S>
-	friend S& operator<<(S& os, const simple_basic_string& obj)
-	{
-		for (size_t i = 0; i < obj.size_; ++i)
-		{
-			os << obj.ptr_[i];
-		}
-		return os;
-	}
+  /// Геттер на си-строку
+  const T* c_str() const { return ptr_; }
 
-	template <typename S>
-	friend S& operator>>(S& is, simple_basic_string& obj)
-	{
-		obj.clean_();
-		obj.size_ = 0;
-		obj.ptr_ = new T[1]{0};
+  size_t size() const { return size_; }
 
-		T ch;
-		size_t capacity = 1;
-		size_t pos = 0;
+  /// Оператор копирующего присваивания си строки
+  simple_basic_string& operator=(const T* c_str)
+  {
+    clean_();
 
-		while (is.get(ch))
-		{
-			if (ch == '\n')
-			{
-				// Сохраняем символ новой строки и продолжаем
-				if (pos + 1 >= capacity)
-				{
-					capacity *= 2;
-					T* new_ptr = new T[capacity];
-					std::copy(obj.ptr_, obj.ptr_ + pos, new_ptr);
-					delete[] obj.ptr_;
-					obj.ptr_ = new_ptr;
-				}
-				obj.ptr_[pos++] = ch;
-				obj.size_++;
-				continue;
-			}
-			if (ch == '\0' || ch == EOF)
-			{
-				break;
-			}
+    size_ = strlen_(c_str);
+    ptr_ = new T[size_ + 1];
 
-			if (pos + 1 >= capacity)
-			{
-				capacity *= 2;
-				T* new_ptr = new T[capacity];
-				std::copy(obj.ptr_, obj.ptr_ + pos, new_ptr);
-				delete[] obj.ptr_;
-				obj.ptr_ = new_ptr;
-			}
-			obj.ptr_[pos++] = ch;
-			obj.size_++;
-		}
+    for (size_t i = 0; i < size_; ++i)
+    {
+      ptr_[i] = c_str[i];
+    }
+    ptr_[size_] = 0;
 
-		obj.ptr_[obj.size_] = 0;
-		return is;
-	}
+    return *this;
+  }
 
-	simple_basic_string& operator+=(const simple_basic_string& other)
-	{
-		size_t new_size = size_ + other.size_;
-		T* new_ptr = new T[new_size + 1];
-		std::copy(ptr_, ptr_ + size_, new_ptr);
-		std::copy(other.ptr_, other.ptr_ + other.size_, new_ptr + size_);
-		new_ptr[new_size] = 0;
+  /// Оператор копирующего присваивания
+  // копирует строку other в this
+  simple_basic_string& operator=(const simple_basic_string& other)
+  {
+    if (this == &other)
+      return *this;
 
-		clean_();
-		ptr_ = new_ptr;
-		size_ = new_size;
+    // очищаем старую память
+    clean_();
 
-		return *this;
-	}
+    size_ = other.size_;
 
-	simple_basic_string& operator+=(T symbol)
-	{
-		T* new_ptr = new T[size_ + 2];
-		std::copy(ptr_, ptr_ + size_, new_ptr);
-		new_ptr[size_] = symbol;
-		new_ptr[size_ + 1] = 0;
+    ptr_ = new T[size_ + 1];
 
-		clean_();
-		ptr_ = new_ptr;
-		size_++;
+    // глубокое копирование
+    for (size_t i = 0; i < size_; ++i)
+    {
+      ptr_[i] = other.ptr_[i];
+    }
 
-		return *this;
-	}
+    ptr_[size_] = 0;
 
-	T& operator[](size_t index) noexcept { return *(ptr_ + index); }
+    return *this;
+  }
 
-	const T& operator[](size_t index) const noexcept { return *(ptr_ + index); }
+  // Перемещающее присваивание
+  simple_basic_string& operator=(simple_basic_string&& dying) noexcept
+  {
+    if (this != &dying)
+    {
+      clean_();
 
-	T& at(size_t index)
-	{
-		if (index >= size_)
-		{
-			throw std::out_of_range("Wrong index");
-		}
-		return *(ptr_ + index);
-	}
+      size_ = dying.size_;
+      ptr_ = dying.ptr_;
 
-	const T& at(size_t index) const
-	{
-		if (index >= size_)
-		{
-			throw std::out_of_range("Wrong index");
-		}
-		return *(ptr_ + index);
-	}
+      dying.ptr_ = new T[1]{0};
+      dying.size_ = 0;
+    }
 
-	T* data() { return ptr_; }
+    return *this;
+  }
 
-	const T* data() const { return ptr_; }
+  // сложение строк, перегрузка оператора +
+  friend simple_basic_string<T> operator+(const simple_basic_string<T>& left,
+                      const simple_basic_string<T>& right)
+  {
+    size_t new_size = left.size_ + right.size_;
+
+    simple_basic_string<T> result(new_size);
+
+    for (size_t i = 0; i < left.size_; ++i)
+    {
+      result.ptr_[i] = left.ptr_[i];
+    }
+
+    for (size_t i = 0; i < right.size_; ++i)
+    {
+      result.ptr_[left.size_ + i] = right.ptr_[i];
+    }
+
+    result.ptr_[new_size] = 0;
+
+    return result;
+  }
+
+  // вывод строки в поток
+  template <typename S>
+  friend S& operator<<(S& os, const simple_basic_string& obj)
+  {
+    os << obj.c_str();
+
+    return os;
+  }
+
+  // оператор ввода
+  template <typename S>
+  friend S& operator>>(S& is, simple_basic_string& obj)
+  {
+    delete[] obj.ptr_;
+    obj.ptr_ = new T[1]{0};
+    obj.size_ = 0;
+
+    T symbol;
+
+    if (!(is >> symbol))
+    {
+      return is;
+    }
+
+    obj += symbol;
+
+    while (is.get(symbol))
+    {
+      obj += symbol;
+    }
+    return is;
+  }
+
+  simple_basic_string& operator+=(const simple_basic_string& other)
+  {
+    return *this;
+  }
+// добавление буквы в конец строки
+  simple_basic_string& operator+=(T symbol)
+  {
+    T* new_ptr = new T[size_ + 2];
+
+    for (size_t i = 0; i < size_; ++i)
+    {
+      new_ptr[i] = ptr_[i];
+    }
+
+    new_ptr[size_] = symbol;
+    new_ptr[size_ + 1] = 0;
+    delete[] ptr_;
+    ptr_ = new_ptr;
+    size_++;
+
+    return *this;
+  }
+
+  T& operator[](size_t index) noexcept { return *(ptr_ + index); }
+
+  T& at(size_t index) { throw std::out_of_range("Wrong index"); }
+
+  T* data() { return ptr_; }
 
    private:
-	static size_t strlen_(const T* str)
-	{
-		if (!str)
-			return 0;
-		const T* p = str;
-		while (*p)
-			++p;
-		return p - str;
-	}
+  static size_t strlen_(const T* str)
+  {
+    size_t i = 0;
+    while (str[i])
+    {
+      i++;
+    }
+    return i;
+  }
 
-	void clean_()
-	{
-		if (ptr_)
-		{
-			delete[] ptr_;
-			ptr_ = nullptr;
-		}
-		size_ = 0;
-	}
+  void clean_()
+  {
+    delete[] ptr_;
+    size_ = 0;
+  }
 
-	T* ptr_ = nullptr;
-	size_t size_ = 0;
+  T* ptr_ = nullptr;
+  size_t size_;
 };
 }  // namespace bmstu

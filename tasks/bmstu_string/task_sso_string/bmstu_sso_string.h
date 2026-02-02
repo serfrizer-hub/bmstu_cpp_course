@@ -299,9 +299,21 @@ class basic_string
 	template <typename S>
 	friend S& operator>>(S& is, basic_string& s)
 	{
-		T buffer[1024];
-		is >> buffer;
-		s = buffer;
+		s.clean_();
+
+		if constexpr (std::is_same_v<T, char>)
+		{
+			std::string tmp;
+			std::getline(is, tmp, T(0));
+			s = tmp.c_str();
+		}
+		else
+		{
+			std::basic_string<T> tmp;
+			std::getline(is, tmp, T(0));
+			s = tmp.c_str();
+		}
+
 		return is;
 	}
 };
